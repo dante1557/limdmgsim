@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>림버스 컴퍼니 정밀 대미지 시뮬레이터</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-color: #1e1e1e;
+            --accent-color: #ffcc00; /* 림버스 황금색 */
+            --text-color: #e0e0e0;
+            --border-color: #444;
+            --info-color: #aaa;
+        }
+        body { font-family: 'Malgun Gothic', sans-serif; background: var(--bg-color); color: var(--text-color); padding: 20px; line-height: 1.6; max-width: 1000px; margin: 0 auto; }
+        h2, h3 { color: var(--accent-color); border-bottom: 1px solid var(--border-color); padding-bottom: 5px; margin-top: 25px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel { background: var(--panel-color); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .input-group { margin: 10px 0; display: flex; align-items: center; justify-content: space-between; }
+        label { font-size: 0.9em; cursor: help; }
+        input { background: #333; color: var(--accent-color); border: 1px solid #555; padding: 5px; border-radius: 4px; width: 80px; text-align: center; font-weight: bold; }
+        
+        /* 코인 설정 */
+        .coin-area { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .coin-btn { width: 50px; height: 50px; border-radius: 50%; cursor: pointer; border: 2px solid #666; font-weight: bold; transition: 0.2s; }
+        .head { background: var(--accent-color); color: #000; box-shadow: 0 0 10px rgba(255, 204, 0, 0.4); }
+        .tail { background: #444; color: #888; }
+
+        /* 리포트 및 가이드 */
+        .analysis-box { background: #000; padding: 15px; border-radius: 5px; border-left: 4px solid var(--accent-color); font-size: 0.9em; margin-bottom: 20px; }
+        .res-val { color: var(--accent-color); font-weight: bold; }
+        .guide-box { font-size: 0.85em; color: var(--info-color); background: #1a1a1a; padding: 15px; border-radius: 8px; margin-top: 30px; border: 1px solid #333; }
+        .guide-box b { color: var(--accent-color); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { background: #252525; color: #aaa; font-weight: normal; padding: 10px; border-bottom: 2px solid var(--border-color); }
+        td { padding: 12px; text-align: center; border-bottom: 1px solid #2a2a2a; }
+        .total-display { font-size: 1.8em; font-weight: bold; color: var(--accent-color); text-align: right; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <h2>LCB 대미지 시뮬레이터 (정밀 계산 버전)</h2>
+
+    <div class="grid">
+        <div class="panel">
+            <h3>스킬 및 전투 환경</h3>
+            <div class="input-group"><label title="스킬의 기본 위력">기본 위력</label><input type="number" id="basePower" value="10" oninput="calculate()"></div>
+            <div class="input-group"><label title="코인이 앞면일 때 증가/감소하는 위력">코인 위력(+/-)</label><input type="number" id="coinPower" value="4" oninput="calculate()"></div>
+            <div class="input-group"><label title="스킬의 총 코인 개수">코인 개수</label><input type="number" id="coinCount" value="3" oninput="createCoins()"></div>
+            <div class="input-group"><label title="공격자의 공격 레벨">공격 레벨</label><input type="number" id="atkLvl" value="45" oninput="calculate()"></div>
+            <div class="input-group"><label title="현재까지 진행된 합 횟수 (1회당 3% 증폭)">합 횟수</label><input type="number" id="clashCount" value="0" oninput="calculate()"></div>
+            <div class="input-group"><label title="치명타 발생 여부 (20% 증폭)">치명타 (+0.2)</label><input type="checkbox" id="isCritical" onchange="calculate()"></div>
+        </div>
+
+        <div class="panel">
+            <h3>방어자 상태 및 버프</h3>
+            <div class="input-group"><label title="적의 해당 공격 유형 내성 (참격/관통/타격)">공격 유형 내성</label><input type="number" id="atkResist" value="1.0" step="0.1" oninput="calculate()"></div>
+            <div class="input-group"><label title="적의 해당 죄악 속성 내성 (분노~오만)">죄악 속성 내성</label><input type="number" id="sinResist" value="1.0" step="0.1" oninput="calculate()"></div>
+            <div class="input-group"><label title="적의 방어 레벨">방어 레벨</label><input type="number" id="defLvl" value="45" oninput="calculate()"></div>
+            <hr style="border:0; border-top:1px solid #444; margin: 15px 0;">
+            <div class="input-group" style="color:#00ffcc;"><label title="수치 1당 피해량 10% 증가 (최대 10)">피해량 증가(버프)</label><input type="number" id="dmgUp" value="0" min="0" max="10" oninput="calculate()"></div>
+            <div class="input-group" style="color:#ff6666;"><label title="수치 1당 피해량 10% 감소 (최대 10)">피해량 감소(버프)</label><input type="number" id="dmgDown" value="0" min="0" max="10" oninput="calculate()"></div>
+            <div class="input-group" style="color:#ffcc00;"><label title="기타 에고 기프트나 패시브의 퍼센트 증가량 합산 (예: 50% 증가 시 0.5 입력)">기타 피해량 증가</label><input type="number" id="etcDmg" value="0" step="0.1" oninput="calculate()"></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>코인 앞/뒷면 설정</h3>
+        <div id="coin-container" class="coin-area"></div>
+    </div>
+
+    <div class="panel">
+        <h3>계산 분석 리포트</h3>
+        <div id="analysis-summary" class="analysis-box"></div>
+        <table>
+            <thead>
+                <tr>
+                    <th>코인</th>
+                    <th>상태</th>
+                    <th>현재 위력</th>
+                    <th>대미지</th>
+                </tr>
+            </thead>
+            <tbody id="coin-table-body"></tbody>
+        </table>
+        <div id="total-result" class="total-display">최종 합계: 0</div>
+    </div>
+
+    <div class="guide-box">
+        <h3>📊 공식 가이드 및 설명</h3>
+        <ul>
+            <li><b>기본 공식:</b> 최종 대미지 = (최종 위력 × <b>버프 프레임</b>) × <b>내성 프레임</b></li>
+            <li><b>버프 프레임 (합연산):</b> 1 + (피해량 증가 × 0.1) - (피해량 감소 × 0.1) + <b>기타 피해량 증가</b></li>
+            <li><b>내성 프레임 (합연산):</b> 1 + 유형 내성 보정 + 죄악 내성 보정 + 레벨 차 보정 + 합 보정 + 치명타 보정</li>
+            <li><b>내성 보정의 비밀:</b> 내성 수치가 1.0 미만(내성, 견딤)일 경우, <b>(내성 - 1.0) / 2</b>로 계산되어 감소폭이 절반만 적용됩니다. (일본 위키 정밀 사양)</li>
+            <li><b>레벨 차 보정:</b> (공격 레벨 - 방어 레벨) / (|공격 레벨 - 방어 레벨| + 25)</li>
+        </ul>
+    </div>
+
+    <script>
+        let coinStates = [];
+
+        function getResistModifier(res) {
+            if (res >= 1.0) return res - 1.0;
+            return (res - 1.0) / 2; // 내성/견딤 시 효율 감소 적용
+        }
+
+        function createCoins() {
+            const count = Math.max(0, parseInt(document.getElementById('coinCount').value) || 0);
+            const container = document.getElementById('coin-container');
+            container.innerHTML = '';
+            coinStates = [];
+            for (let i = 0; i < count; i++) {
+                coinStates.push(true);
+                const btn = document.createElement('button');
+                btn.className = 'coin-btn head';
+                btn.innerText = '앞';
+                btn.onclick = () => {
+                    coinStates[i] = !coinStates[i];
+                    btn.innerText = coinStates[i] ? '앞' : '뒤';
+                    btn.className = coinStates[i] ? 'coin-btn head' : 'coin-btn tail';
+                    calculate();
+                };
+                container.appendChild(btn);
+            }
+            calculate();
+        }
+
+        function calculate() {
+            const baseP = parseFloat(document.getElementById('basePower').value) || 0;
+            const coinP = parseFloat(document.getElementById('coinPower').value) || 0;
+            const atkLvl = parseFloat(document.getElementById('atkLvl').value) || 0;
+            const defLvl = parseFloat(document.getElementById('defLvl').value) || 0;
+            const clash = parseInt(document.getElementById('clashCount').value) || 0;
+            const isCrit = document.getElementById('isCritical').checked;
+            const atkRes = parseFloat(document.getElementById('atkResist').value) || 0;
+            const sinRes = parseFloat(document.getElementById('sinResist').value) || 0;
+            const dmgUp = Math.min(10, parseInt(document.getElementById('dmgUp').value) || 0);
+            const dmgDown = Math.min(10, parseInt(document.getElementById('dmgDown').value) || 0);
+            const etcDmg = parseFloat(document.getElementById('etcDmg').value) || 0;
+
+            // 1. 버프 프레임 (기타 피해량 증가 합산)
+            const buffFrame = 1 + (dmgUp * 0.1) - (dmgDown * 0.1) + etcDmg;
+
+            // 2. 내성 프레임
+            const atkResMod = getResistModifier(atkRes);
+            const sinResMod = getResistModifier(sinRes);
+            const lvlDiff = atkLvl - defLvl;
+            const lvlMod = lvlDiff / (Math.abs(lvlDiff) + 25);
+            const clashMod = clash * 0.03;
+            const critMod = isCrit ? 0.2 : 0;
+            const resistFrame = 1 + atkResMod + sinResMod + lvlMod + clashMod + critMod;
+
+            // 분석 요약
+            document.getElementById('analysis-summary').innerHTML = `
+                • <b>버프 프레임</b>: 1 + 피증(${(dmgUp*0.1).toFixed(1)}) - 피감(${(dmgDown*0.1).toFixed(1)}) + 기타(${etcDmg.toFixed(2)}) = <span class="res-val">x${buffFrame.toFixed(2)}</span><br>
+                • <b>내성 프레임</b>: 1 + 유형(${atkResMod.toFixed(3)}) + 죄악(${sinResMod.toFixed(3)}) + 레벨(${lvlMod.toFixed(3)}) + 합(${(clashMod).toFixed(2)}) + 치명(${critMod}) = <span class="res-val">x${resistFrame.toFixed(3)}</span><br>
+                • <b>최종 배율</b>: 버프(${buffFrame.toFixed(2)}) × 내성틀(${resistFrame.toFixed(3)}) = <b style="color:var(--accent-color)">x${(buffFrame * resistFrame).toFixed(3)}</b>
+            `;
+
+            const tableBody = document.getElementById('coin-table-body');
+            tableBody.innerHTML = '';
+            let currentPower = baseP;
+            let totalDmg = 0;
+
+            coinStates.forEach((isHead, i) => {
+                if (isHead) currentPower += coinP;
+                // 최종 연산 (소수점 버림 처리, 최소 대미지 1)
+                const coinDmg = Math.max(1, Math.floor((currentPower * buffFrame) * resistFrame));
+                totalDmg += coinDmg;
+                tableBody.innerHTML += `<tr><td>${i+1}</td><td class="${isHead?'highlight':''}">${isHead?'앞':'뒤'}</td><td>${currentPower}</td><td class="highlight">${coinDmg}</td></tr>`;
+            });
+
+            document.getElementById('total-result').innerText = `최종 누적 대미지: ${totalDmg}`;
+        }
+
+        window.onload = createCoins;
+    </script>
+</body>
+</html>
